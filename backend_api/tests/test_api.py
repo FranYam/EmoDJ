@@ -105,25 +105,22 @@ def test_cors_preflight_allows_browser_clients():
     assert response.headers.get("access-control-allow-origin") == "*"
 
 
-def test_mock_analyze_requires_emotion():
+def test_analyze_requires_text():
     response = client.post(
         "/analyze-and-recommend",
         json={
-            "text": "I feel overwhelmed and sad because of my exams.",
             "mode": "stay_mood",
             "category": "classic",
         },
     )
-    assert response.status_code == 400
-    assert "Mock classifier" in response.json()["detail"]
+    assert response.status_code == 422
 
 
-def test_mock_analyze_and_recommend():
+def test_analyze_and_recommend():
     response = client.post(
         "/analyze-and-recommend",
         json={
             "text": "I feel overwhelmed and sad because of my exams.",
-            "emotion": "sadness",
             "mode": "stay_mood",
             "category": "classic",
             "limit": 5,
@@ -131,8 +128,23 @@ def test_mock_analyze_and_recommend():
     )
     assert response.status_code == 200
     body = response.json()
-    assert body["classifier"] == "mock"
-    assert body["confidence"] == 1.0
+    assert body["classifier"] == "bilstm"
+    assert body["detected_emotion"] in [
+        "sadness",
+        "joy",
+        "love",
+        "anger",
+        "fear",
+        "surprise",
+    ]
+    assert 0.0 <= body["confidence"] <= 1.0
+    assert set(body["probabilities"]) == {
+        "sadness",
+        "joy",
+        "love",
+        "anger",
+        "fear",
+        "surprise",
+    }
     assert body["input_text"].startswith("I feel overwhelmed")
-    assert body["detected_emotion"] == "sadness"
     assert body["count"] == 5

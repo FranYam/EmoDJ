@@ -1,0 +1,8 @@
+{
+  "max_sequence_length": 128,
+  "min_word_frequency": 2,
+  "pad_token": "<PAD>",
+  "unk_token": "<UNK>",
+  "cleaning": "lowercase, remove URLs, keep letters and apostrophes, normalize spaces",
+  "tokenization": "whitespace splitting after cleaning"
+}

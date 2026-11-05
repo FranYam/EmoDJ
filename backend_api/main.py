@@ -13,6 +13,7 @@ Android emulator later uses http://10.0.2.2:8000 instead of localhost.
 from __future__ import annotations
 
 import sys
+import json
 from pathlib import Path
 from typing import Any
 
@@ -30,12 +31,13 @@ for _path in (_REPO_ROOT, _REC_SYS):
 from src.config import CATEGORIES, DEFAULT_LIMIT, EMOTIONS, MAX_LIMIT, MIN_LIMIT, MODES
 from src.data_loader import load_songs
 from src.recommendation import RecommendationError, recommend_songs
+from backend_api.emotion_classifier import get_emotion_classifier
 
 app = FastAPI(
     title="EmoDJ Recommendation API",
     description=(
         "Rule-based song recommendations from a labeled CSV. "
-        "Does not run the teammate emotion classifier (Phase 7)."
+        "The analyzed-text endpoint uses the trained BiLSTM emotion classifier."
     ),
     version="0.1.0",
 )
@@ -76,27 +78,23 @@ class RecommendResponse(BaseModel):
 
 
 class AnalyzeRecommendRequest(BaseModel):
-    """Prototype stand-in until the classifier exists.
+    """Texte à analyser puis paramètres de recommandation musicale."""
 
-    `text` is accepted so Flutter can send the sentence now. The mock
-    ignores NLP and uses `emotion` (manual selection) with confidence 1.0.
-    """
-
-    text: str = Field(..., examples=["I feel overwhelmed and sad because of my exams."])
+    text: str = Field(
+        ...,
+        min_length=1,
+        examples=["I feel overwhelmed and sad because of my exams."],
+    )
     mode: str
     category: str
     limit: int | None = None
-    emotion: str | None = Field(
-        default=None,
-        description="Required for the mock classifier. Later filled by the NLP model.",
-        examples=["sadness"],
-    )
 
 
 class AnalyzeRecommendResponse(RecommendResponse):
     input_text: str
     confidence: float
     classifier: str
+    probabilities: dict[str, float]
 
 
 def _recommend_or_http_error(
@@ -136,23 +134,37 @@ def recommend(body: RecommendRequest) -> dict[str, Any]:
 
 @app.post("/analyze-and-recommend", response_model=AnalyzeRecommendResponse)
 def analyze_and_recommend(body: AnalyzeRecommendRequest) -> dict[str, Any]:
-    """Mock pipeline: sentence is stored, emotion must be supplied manually.
+    """Analyse l'émotion du texte puis recommande des morceaux."""
+    try:
+        prediction = get_emotion_classifier().predict(body.text)
+    except FileNotFoundError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Le modèle d'émotion n'est pas disponible : {exc}",
+        ) from exc
+    except (RuntimeError, KeyError, json.JSONDecodeError) as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Impossible de charger ou exécuter le modèle : {exc}",
+        ) from exc
 
-    Phase 7 will replace the mock with teammate.predict(text) and keep
-    the recommend_songs call unchanged.
-    """
-    if body.emotion is None or not str(body.emotion).strip():
+    detected_emotion = prediction["emotion"]
+    if detected_emotion is None:
         raise HTTPException(
             status_code=400,
-            detail=(
-                "Mock classifier requires 'emotion' until the NLP model is integrated. "
-                "Send the same six labels as /recommend."
-            ),
+            detail="Le texte ne contient aucun mot exploitable par le modèle.",
         )
-    payload = _recommend_or_http_error(body.emotion, body.mode, body.category, body.limit)
+
+    payload = _recommend_or_http_error(
+        detected_emotion,
+        body.mode,
+        body.category,
+        body.limit,
+    )
     payload["input_text"] = body.text
-    payload["confidence"] = 1.0
-    payload["classifier"] = "mock"
+    payload["confidence"] = prediction["confidence"]
+    payload["classifier"] = "bilstm"
+    payload["probabilities"] = prediction["probabilities"]
     return payload
 
 
