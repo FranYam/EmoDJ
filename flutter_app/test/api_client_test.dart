@@ -78,4 +78,48 @@ void main() {
       ),
     );
   });
+
+  test('analyzeAndRecommend sends text and parses probabilities', () async {
+    final client = ApiClient(
+      baseUrl: 'http://127.0.0.1:8000',
+      httpClient: MockClient((request) async {
+        expect(request.url.path, '/analyze-and-recommend');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['text'], 'I feel happy today');
+        expect(body['mode'], 'stay_mood');
+        expect(body['category'], 'classic');
+        return http.Response(
+          jsonEncode({
+            'detected_emotion': 'joy',
+            'mode': 'stay_mood',
+            'category': 'classic',
+            'target_emotions': ['joy'],
+            'requested_limit': 5,
+            'count': 1,
+            'recommendations': [],
+            'input_text': 'I feel happy today',
+            'confidence': 0.91,
+            'classifier': 'bilstm',
+            'probabilities': {
+              'joy': 0.91,
+              'sadness': 0.09,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+
+    final result = await client.analyzeAndRecommend(
+      text: 'I feel happy today',
+      mode: 'stay_mood',
+      category: 'classic',
+    );
+
+    expect(result.detectedEmotion, 'joy');
+    expect(result.confidence, 0.91);
+    expect(result.probabilities['joy'], 0.91);
+    expect(result.classifier, 'bilstm');
+  });
 }

@@ -70,6 +70,40 @@ class ApiClient {
     }
   }
 
+  Future<RecommendResponse> analyzeAndRecommend({
+    required String text,
+    required String mode,
+    required String category,
+    int limit = AppConfig.defaultLimit,
+  }) async {
+    try {
+      final response = await _http
+          .post(
+            _uri('/analyze-and-recommend'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'text': text,
+              'mode': mode,
+              'category': category,
+              'limit': limit,
+            }),
+          )
+          .timeout(const Duration(seconds: 20));
+
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode != 200) {
+        throw ApiException(_detailFrom(decoded, response.statusCode));
+      }
+      return RecommendResponse.fromJson(decoded as Map<String, dynamic>);
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw const ApiException(
+        'Cannot analyze the text or reach the recommendation API.',
+      );
+    }
+  }
+
   String _detailFrom(dynamic decoded, int statusCode) {
     if (decoded is Map && decoded['detail'] != null) {
       return decoded['detail'].toString();

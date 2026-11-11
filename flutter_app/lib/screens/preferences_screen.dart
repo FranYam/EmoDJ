@@ -27,8 +27,8 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
   Future<void> _fetchRecommendations() async {
     setState(() => _loading = true);
     try {
-      final result = await widget.api.recommend(
-        emotion: widget.session.emotion,
+      final result = await widget.api.analyzeAndRecommend(
+        text: widget.session.text,
         mode: _mode,
         category: _category,
       );
@@ -63,20 +63,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-              Text(
-                'Detected emotion',
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Chip(
-                  label: Text(widget.session.emotion),
-                  avatar: const Icon(Icons.mood),
-                ),
-              ),
               if (widget.session.text.isNotEmpty) ...[
-                const SizedBox(height: 12),
                 Text(
                   widget.session.text,
                   style: Theme.of(context).textTheme.bodyMedium,

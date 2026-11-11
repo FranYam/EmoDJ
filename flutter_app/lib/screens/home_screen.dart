@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../config.dart';
 import '../models/session.dart';
 import '../services/api_client.dart';
 import '../services/api_exception.dart';
@@ -17,7 +16,6 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final _textController = TextEditingController();
-  String? _emotion;
   String? _healthMessage;
   bool _apiOk = false;
   bool _checkingHealth = true;
@@ -62,16 +60,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _goToPreferences() {
-    if (_emotion == null) {
-      return;
-    }
+    final text = _textController.text.trim();
+    if (text.isEmpty) return;
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => PreferencesScreen(
           api: widget.api,
           session: RecommendationSession(
-            text: _textController.text.trim(),
-            emotion: _emotion!,
+            text: text,
           ),
         ),
       ),
@@ -111,14 +107,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Write how you feel in English, then pick an emotion. '
-                  'The app recommends songs that stay with that mood or '
+                  'Write how you feel in English. EmoDJ analyzes your sentence '
+                  'with its trained neural network, then recommends songs that '
                   'offer a different atmosphere.',
                   style: Theme.of(context).textTheme.bodyLarge,
                 ),
                 const SizedBox(height: 24),
                 TextField(
                   controller: _textController,
+                  onChanged: (_) => setState(() {}),
                   minLines: 3,
                   maxLines: 6,
                   decoration: const InputDecoration(
@@ -129,32 +126,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                Text(
-                  'Emotion (manual, for testing)',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Required until the teammate NLP model is connected. '
-                  'The sentence is stored but not classified yet.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final emotion in AppConfig.emotions)
-                      ChoiceChip(
-                        label: Text(emotion),
-                        selected: _emotion == emotion,
-                        onSelected: (_) => setState(() => _emotion = emotion),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 24),
                 FilledButton(
-                  onPressed: _emotion == null ? null : _goToPreferences,
+                  onPressed: _textController.text.trim().isEmpty
+                      ? null
+                      : _goToPreferences,
                   child: const Text('Analyze'),
                 ),
                 const SizedBox(height: 16),

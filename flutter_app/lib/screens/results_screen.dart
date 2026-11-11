@@ -33,14 +33,8 @@ class ResultsScreen extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  Chip(label: Text('emotion: ${result.detectedEmotion}')),
                   Chip(label: Text(_modeLabel)),
                   Chip(label: Text('category: ${result.category}')),
-                  Chip(
-                    label: Text(
-                      'targets: ${result.targetEmotions.join(', ')}',
-                    ),
-                  ),
                 ],
               ),
               const SizedBox(height: 8),

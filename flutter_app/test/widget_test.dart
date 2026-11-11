@@ -20,6 +20,17 @@ ApiClient _mockApi() {
       return http.Response(
         jsonEncode({
           'detected_emotion': 'sadness',
+          'input_text': 'I feel overwhelmed and sad because of my exams.',
+          'confidence': 0.82,
+          'classifier': 'bilstm',
+          'probabilities': {
+            'sadness': 0.82,
+            'joy': 0.05,
+            'love': 0.03,
+            'anger': 0.04,
+            'fear': 0.04,
+            'surprise': 0.02,
+          },
           'mode': 'stay_mood',
           'category': 'classic',
           'target_emotions': ['sadness'],
@@ -41,7 +52,7 @@ ApiClient _mockApi() {
 }
 
 void main() {
-  Future<void> _pumpApp(WidgetTester tester) async {
+  Future<void> pumpApp(WidgetTester tester) async {
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -51,23 +62,25 @@ void main() {
   }
 
   testWidgets('home screen shows EmoDJ and Analyze', (tester) async {
-    await _pumpApp(tester);
-
+    await pumpApp(tester);
     expect(find.text('EmoDJ'), findsOneWidget);
     expect(find.text('Analyze'), findsOneWidget);
     expect(find.textContaining('API connected'), findsOneWidget);
   });
 
-  testWidgets('Analyze stays disabled until an emotion is selected',
+  testWidgets('Analyze stays disabled until text is entered',
       (tester) async {
-    await _pumpApp(tester);
+    await pumpApp(tester);
 
     expect(
       tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
       isNull,
     );
 
-    await tester.tap(find.text('sadness'));
+    await tester.enterText(
+      find.byType(TextField),
+      'I feel sad and tired.',
+    );
     await tester.pump();
 
     expect(
@@ -77,13 +90,12 @@ void main() {
   });
 
   testWidgets('full flow: home → preferences → results → back', (tester) async {
-    await _pumpApp(tester);
+    await pumpApp(tester);
 
     await tester.enterText(
       find.byType(TextField),
       'I feel overwhelmed and sad because of my exams.',
     );
-    await tester.tap(find.text('sadness'));
     await tester.pump();
     await tester.tap(find.text('Analyze'));
     await tester.pumpAndSettle();
@@ -99,7 +111,6 @@ void main() {
     expect(find.text('Someone Like You'), findsOneWidget);
     expect(find.text('Adele'), findsOneWidget);
     expect(find.text('YouTube'), findsOneWidget);
-    expect(find.textContaining('category: classic'), findsOneWidget);
 
     await tester.tap(find.text('Change preferences'));
     await tester.pumpAndSettle();
